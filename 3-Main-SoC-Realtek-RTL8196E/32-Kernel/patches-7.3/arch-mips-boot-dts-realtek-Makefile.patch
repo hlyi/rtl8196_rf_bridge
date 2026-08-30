@@ -1,6 +1,6 @@
 --- a/arch/mips/boot/dts/realtek/Makefile
 +++ b/arch/mips/boot/dts/realtek/Makefile
-@@ -1,3 +1,22 @@
+@@ -1,3 +1,24 @@
  # SPDX-License-Identifier: GPL-2.0
 -dtb-$(CONFIG_MACH_REALTEK_RTL)	+= cisco_sg220-26.dtb
 -dtb-$(CONFIG_MACH_REALTEK_RTL)	+= cameo-rtl9302c-2x-rtl8224-2xge.dtb
@@ -17,6 +17,8 @@
 +dtb-$(CONFIG_DTB_RTL8196E_GEN)	+= rtl8196e.dtb
 +
 +dtb-$(CONFIG_DTB_RTL8196E_SENGLED_E39_G8C)	+= rtl8196e-sengled-e39-g8c.dtb
++
++dtb-$(CONFIG_DTB_RTL8196E_SENGLED_E39_G8C_HOLDRFRESET)	+= rtl8196e-sengled-e39-g8c-holdrfreset.dtb
 +
 +obj-y				+= $(patsubst %.dtb, %.dtb.o, $(dtb-y))
 +
