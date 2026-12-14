@@ -111,9 +111,17 @@ export CROSS_COMPILE=mips-lexra-linux-musl-
 BUILD_ENV="${PROJECT_ROOT}/1-Build-Environment/11-realtek-tools"
 DOCKER_TOOLS="/home/builder/realtek-tools"
 
+# cvimg is a native tool. A copy built on another distro may fail to start
+# here (for example "GLIBC_2.38 not found"), so test that it runs.
+cvimg_ok() {
+    [ -x "$1" ] || return 1
+    "$1" 2>&1 | grep -q 'version .GLIBC_[0-9.]*. not found' && return 1
+    return 0
+}
+
 CVIMG=""
 for dir in "$DOCKER_TOOLS" "$BUILD_ENV"; do
-    [ -x "${dir}/bin/cvimg" ] && CVIMG="${dir}/bin/cvimg" && break
+    cvimg_ok "${dir}/bin/cvimg" && CVIMG="${dir}/bin/cvimg" && break
 done
 # Auto-build cvimg if not found
 if [ -z "$CVIMG" ]; then
@@ -124,7 +132,7 @@ if [ -z "$CVIMG" ]; then
             echo "Install it with: sudo apt install gcc" >&2
             exit 1
         fi
-        echo "cvimg not found — building it..."
+        echo "cvimg missing or not runnable — building it..."
         # Clear a dangling symlink left by the Docker entrypoint when reusing the
         # same workspace from the host (target /home/builder/... only exists in-container).
         [ -L "${BUILD_ENV}/bin" ] && [ ! -d "${BUILD_ENV}/bin" ] && rm -f "${BUILD_ENV}/bin"

@@ -93,11 +93,19 @@ export CROSS="${CROSS_PREFIX}"
 
 # --- Locate Realtek tools (cvimg, lzma) ------------------------------------
 
+# These are native tools. A copy built on another distro may fail to start
+# here (for example "GLIBC_2.38 not found"), so test that it runs.
+native_ok() {
+    [ -x "$1" ] || return 1
+    "$1" 2>&1 | grep -q 'version .GLIBC_[0-9.]*. not found' && return 1
+    return 0
+}
+
 REALTEK_TOOLS=""
 for dir in \
     "/home/builder/realtek-tools/bin" \
     "${PROJECT_ROOT}/1-Build-Environment/11-realtek-tools/bin"; do
-    if [ -x "${dir}/cvimg" ] && [ -x "${dir}/lzma" ]; then
+    if native_ok "${dir}/cvimg" && native_ok "${dir}/lzma"; then
         REALTEK_TOOLS="$dir"
         break
     fi
@@ -175,24 +183,23 @@ make -C "$SCRIPT_DIR/btcode" $BTCODE_VARS OUTDIR=build-ramtest RAMTEST_TRACE=1
 
 # --- Include trace check ----------------------------------------------------
 # The loader is freestanding and owns every header it uses; the only outside
-# files are the compiler's own <stdint.h>, <stddef.h> and <stdarg.h>, which
-# gcc serves from lib/gcc/ under -ffreestanding.  The -MD dependency files of
-# every unit must therefore name nothing under the toolchain sysroot — that
-# is where a lost -ffreestanding, or a stray <string.h>, would show first.
+# files allowed are <stdint.h>, <stddef.h> and <stdarg.h>, plus the bits/*
+# headers they include.  GCC 15 from crosstool-ng searches the sysroot before
+# its own include directory even under -ffreestanding, so those three come from
+# the sysroot (not from lib/gcc/).  Anything else under the sysroot, or outside
+# the tree and outside gcc's own include directory, is an error — that is where
+# a lost -ffreestanding, or a stray <string.h>, would show first.
 echo ""
 echo "--- Checking the include trace ---"
 dep_files="$(find "$SCRIPT_DIR/boot/build" "$SCRIPT_DIR/boot/build-ramtest" \
                   "$SCRIPT_DIR/btcode/build" "$SCRIPT_DIR/btcode/build-ramtest" -name '*.d')"
 n_dep=$(echo "$dep_files" | grep -c .)
 outside="$(cat $dep_files | tr ' \\' '\n\n' | grep '^/' | sort -u)"
-if echo "$outside" | grep -q 'sysroot'; then
-    echo "ERROR: a unit includes a sysroot header (the build is freestanding):" >&2
-    echo "$outside" | grep 'sysroot' >&2
-    exit 1
-fi
-if [ -n "$outside" ] && echo "$outside" | grep -qv '/lib/gcc/'; then
+std_headers='sysroot/usr/include/(stdint|stddef|stdarg)\.h$|sysroot/usr/include/bits/(alltypes|stdint)\.h$'
+foreign="$(printf '%s\n' "$outside" | grep -v '^$' | grep -Ev "$std_headers" | grep -v '/lib/gcc/' || true)"
+if [ -n "$foreign" ]; then
     echo "ERROR: a unit includes a header from outside the tree and outside gcc's own:" >&2
-    echo "$outside" | grep -v '/lib/gcc/' >&2
+    echo "$foreign" >&2
     exit 1
 fi
 echo "$n_dep dependency files, outside headers: $(echo "$outside" | sed 's|.*/||' | tr '\n' ' ')"

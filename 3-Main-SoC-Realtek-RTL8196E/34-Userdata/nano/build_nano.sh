@@ -37,9 +37,39 @@ if [ ! -d "$NCURSESW_DIR" ]; then
 fi
 
 # Download if necessary (into script directory)
+NANO_TARBALL="${SCRIPT_DIR}/nano-${VERSION}.tar.xz"
+NANO_MIRRORS="https://www.nano-editor.org/dist/v${MAJOR_VERSION} https://ftp.gnu.org/gnu/nano https://mirrors.kernel.org/gnu/nano"
+
+fetch_nano_tarball() {
+    local mirror part
+    part="${NANO_TARBALL}.part"
+
+    if [ -s "$NANO_TARBALL" ] && tar tJf "$NANO_TARBALL" >/dev/null 2>&1; then
+        echo "Using cached $(basename "$NANO_TARBALL")"
+        return 0
+    fi
+
+    for mirror in $NANO_MIRRORS; do
+        echo "📥 Downloading nano-${VERSION} from ${mirror}"
+        if curl -fsSL --retry 2 --connect-timeout 20 --max-time 900 \
+                -o "$part" "${mirror}/nano-${VERSION}.tar.xz" \
+           && tar tJf "$part" >/dev/null 2>&1; then
+            mv -f "$part" "$NANO_TARBALL"
+            return 0
+        fi
+        rm -f "$part"
+        echo "  failed, trying next mirror"
+    done
+
+    echo "ERROR: could not download nano-${VERSION}.tar.xz from any mirror."
+    echo "Download it in a browser and save it here:"
+    echo "  $NANO_TARBALL"
+    exit 1
+}
+
 if [ ! -d "$SOURCE_DIR" ]; then
-    echo "📥 Downloading nano-${VERSION}..."
-    wget -qO- "https://www.nano-editor.org/dist/v${MAJOR_VERSION}/nano-${VERSION}.tar.xz" | tar xJ -C "${SCRIPT_DIR}"
+    fetch_nano_tarball
+    tar xJf "$NANO_TARBALL" -C "${SCRIPT_DIR}"
 fi
 
 # Toolchain

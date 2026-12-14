@@ -18,6 +18,18 @@ directory under the name shown above, then run the installer again:
 - Docker: `docker build -t rtl8196e-gateway-builder .`
 
 A file present here is always used instead of the download, so delete it to go
-back to downloading. The archives are not tracked by git (see `.gitignore`), and
+back to downloading.
+
+If the tools are already installed in `<project>/silabs-tools`, you can build
+the two archives from that install instead of using a browser:
+
+```bash
+cd 1-Build-Environment/12-silabs-toolchain
+./pack_downloads.sh                 # or: ./pack_downloads.sh /path/to/silabs-tools
+```
+
+`pack_downloads.sh` writes the two names above and skips a file that already
+exists. Delete a zip to pack it again. The zips are git-ignored, so a
+`git clean -xfd` removes them; run the script again to get them back. The archives are not tracked by git (see `.gitignore`), and
 the Docker build reads them through a build-time mount, so they do not end up in
 an image layer.

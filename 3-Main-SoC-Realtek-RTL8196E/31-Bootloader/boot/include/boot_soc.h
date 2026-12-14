@@ -45,6 +45,12 @@
 #define MPMR_REG 0xB8001040
 #define DDCR_REG 0xb8001050
 
+/* GPIO port A-D (offsets from GPIO_BASE) */
+#define GPIO_BASE (SYS_BASE + 0x3500)
+#define PABCDCNR_REG (GPIO_BASE + 0x00)  /* 0 = GPIO function, 1 = peripheral */
+#define PABCDDIR_REG (GPIO_BASE + 0x08)  /* 0 = input, 1 = output */
+#define PABCDDAT_REG (GPIO_BASE + 0x0C)  /* read = pin state, write = output latch */
+
 /* UART0 (offsets from SYS_BASE) */
 #define UART_RBR 0x2000
 #define UART_THR 0x2000

@@ -127,11 +127,19 @@ if [ "$BUILD_IMAGE" -eq 1 ]; then
         exit 1
     fi
 
+    # cvimg is a native tool. A copy built on another distro may fail to start
+    # here (for example "GLIBC_2.38 not found"), so test that it runs.
+    cvimg_ok() {
+        [ -x "$1" ] || return 1
+        "$1" 2>&1 | grep -q 'version .GLIBC_[0-9.]*. not found' && return 1
+        return 0
+    }
+
     # Check that cvimg is available, build it if missing
     BUILD_ENV="${PROJECT_ROOT}/../1-Build-Environment/11-realtek-tools"
     CVIMG_TOOL="${BUILD_ENV}/bin/cvimg"
-    if [ ! -f "$CVIMG_TOOL" ]; then
-        echo "cvimg not found — building it..."
+    if ! cvimg_ok "$CVIMG_TOOL"; then
+        echo "cvimg missing or not runnable — building it..."
         if ! command -v gcc >/dev/null 2>&1; then
             echo "Error: gcc not found (needed to compile cvimg)." >&2
             echo "Install it with: sudo apt install gcc" >&2
