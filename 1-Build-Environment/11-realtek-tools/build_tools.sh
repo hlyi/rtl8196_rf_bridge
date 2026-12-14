@@ -85,10 +85,21 @@ cd "${MTD_UTILS_DIR}"
 make clean 2>/dev/null || true
 
 # Configure for cross-compilation (minimal build - no UBI, no tests)
-# mtd-utils requires autotools
-if [ ! -f configure ]; then
+# mtd-utils requires autotools. The source is a plain git snapshot, so the
+# configure script and the auxiliary files (config.guess, compile, ...) must be
+# generated. Check with -f: it follows symlinks, so a symlink left by an older
+# automake counts as missing. In that case regenerate.
+needs_autogen=0
+for f in configure aclocal.m4 Makefile.in config.guess config.sub compile missing install-sh; do
+    if [ ! -f "$f" ]; then
+        needs_autogen=1
+        break
+    fi
+done
+if [ "$needs_autogen" -eq 1 ]; then
     echo "Running autoreconf..."
-    ./autogen.sh
+    rm -f config.guess config.sub compile missing install-sh depcomp test-driver
+    autoreconf --force --install
 fi
 
 # Configure with cross-compilation, disable optional features for minimal build

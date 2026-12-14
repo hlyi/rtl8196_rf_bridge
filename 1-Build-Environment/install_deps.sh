@@ -49,6 +49,8 @@ echo ""
 
 apt-get install -y \
     build-essential \
+    autoconf \
+    automake \
     bison \
     flex \
     gawk \
@@ -95,24 +97,34 @@ echo ""
 
 CT_NG_VERSION="crosstool-ng-1.28.0"
 CT_NG_URL="http://crosstool-ng.org/download/crosstool-ng/${CT_NG_VERSION}.tar.bz2"
-CT_NG_INSTALL_DIR="/tmp/crosstool-ng-install"
 
-# Build crosstool-ng in /tmp (as regular user)
-cd /tmp
+# Build under the user's home, not /tmp: the toolchain build writes several GB
+# and /tmp is often a small RAM disk. Override with BUILD_TMP if needed.
+BUILD_TMP="${BUILD_TMP:-${REAL_HOME}/tmp}"
+mkdir -p "$BUILD_TMP"
+chown "$REAL_USER" "$BUILD_TMP"
+export TMPDIR="$BUILD_TMP"
+CT_NG_INSTALL_DIR="${BUILD_TMP}/crosstool-ng-install"
+
+echo "Build temp directory: ${BUILD_TMP}"
+echo ""
+
+# Build crosstool-ng in BUILD_TMP (as regular user)
+cd "$BUILD_TMP"
 if [ ! -f "${CT_NG_VERSION}.tar.bz2" ]; then
     echo "Downloading crosstool-ng..."
-    sudo -u "$REAL_USER" wget -q "${CT_NG_URL}"
+    sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" wget -q "${CT_NG_URL}"
 fi
 
 echo "Extracting crosstool-ng..."
-sudo -u "$REAL_USER" rm -rf "${CT_NG_VERSION}"
-sudo -u "$REAL_USER" tar xjf "${CT_NG_VERSION}.tar.bz2"
+sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" rm -rf "${CT_NG_VERSION}"
+sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" tar xjf "${CT_NG_VERSION}.tar.bz2"
 
 echo "Building crosstool-ng..."
 cd "${CT_NG_VERSION}"
-sudo -u "$REAL_USER" ./configure --prefix="${CT_NG_INSTALL_DIR}" >/dev/null
-sudo -u "$REAL_USER" make -j$(nproc) >/dev/null 2>&1
-sudo -u "$REAL_USER" make install >/dev/null
+sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" ./configure --prefix="${CT_NG_INSTALL_DIR}" >/dev/null
+sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" make -j$(nproc) >/dev/null 2>&1
+sudo -u "$REAL_USER" TMPDIR="$BUILD_TMP" make install >/dev/null
 
 echo "crosstool-ng installed to ${CT_NG_INSTALL_DIR}"
 echo ""
@@ -148,6 +160,8 @@ cd "${SCRIPT_DIR}/10-lexra-toolchain"
 sudo -u "$REAL_USER" \
     PATH="${CT_NG_INSTALL_DIR}/bin:$PATH" \
     PROJECT_ROOT="${PROJECT_ROOT}" \
+    TMPDIR="${BUILD_TMP}" \
+    BUILD_TMP="${BUILD_TMP}" \
     ./build_toolchain.sh
 
 echo ""
