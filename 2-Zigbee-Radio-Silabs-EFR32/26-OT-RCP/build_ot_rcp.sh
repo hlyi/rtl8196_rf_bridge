@@ -10,7 +10,8 @@
 #   - GECKO_SDK environment variable set
 #
 # Usage:
-#   ./build_ot_rcp.sh                  # Build firmware at default baud (460800)
+#   ./build_ot_rcp.sh                  # Build at the board's default baud
+#                                      #   (460800 lidl, 230400 sengled-e39-g8c)
 #   ./build_ot_rcp.sh 230400           # Build at non-default baud
 #   UART_DRIVER=iostream ./build_ot_rcp.sh   # force the UART backend
 #   ./build_ot_rcp.sh clean            # Clean build directory
@@ -89,9 +90,15 @@ case "${UART_DRIVER}" in
         exit 1 ;;
 esac
 
-# Default baud — historical OT-RCP default and tested ceiling.
-DEFAULT_BAUD=460800
-TESTED_BAUDS="460800"
+# Default baud — the board's own operating point when its board.env declares
+# one (the G4 sets BOARD_OT_RCP_DEFAULT_BAUD=230400, #134/#142), otherwise the
+# historical OT-RCP default and tested ceiling.
+DEFAULT_BAUD="${BOARD_OT_RCP_DEFAULT_BAUD:-460800}"
+if [ "${DEFAULT_BAUD}" = "460800" ]; then
+    TESTED_BAUDS="460800"
+else
+    TESTED_BAUDS="460800 ${DEFAULT_BAUD}"
+fi
 
 case "${1:-}" in
     clean)
@@ -101,7 +108,7 @@ case "${1:-}" in
         exit 0
         ;;
     --help|-h)
-        sed -n '2,16p' "$0"
+        sed -n '2,19p' "$0"
         echo
         echo "Tested bauds: ${TESTED_BAUDS}"
         echo "Default baud: ${DEFAULT_BAUD}"
@@ -125,7 +132,7 @@ case " ${TESTED_BAUDS} " in
     *)
         echo "WARNING: baud ${BAUD} is outside the tested set {${TESTED_BAUDS}}."
         echo "         Build will proceed but the OT-RCP/otbr-agent path is"
-        echo "         only validated at 460800."
+        echo "         only validated at ${TESTED_BAUDS}."
         ;;
 esac
 
