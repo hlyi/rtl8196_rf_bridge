@@ -67,6 +67,9 @@ int sockatmark(int fd)
 
 static void _set_status_led(bool is_on)
 {
+
+    (void) is_on;
+    return;
     int fd;
     const char *val;
     int len;
@@ -97,6 +100,7 @@ static void _set_status_led(bool is_on)
         return;
     write(fd, val, len);
     close(fd);
+
 }
 
 static void _error_exit(const char* msg)

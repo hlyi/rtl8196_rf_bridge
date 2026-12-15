@@ -198,6 +198,20 @@ do_start() {
         # stream to the external device stays clean.
         dmesg -n 1 2>/dev/null || true
 
+        # S50uart_bridge skips in alt-uart0 mode, so wire up the STATUS
+        # LED trigger here: brightness from eth0 led_mode, trigger fired
+        # by the bridge on TCP client connect (same as S50uart_bridge).
+        case "$(cat /sys/class/net/eth0/led_mode 2>/dev/null)" in
+            bright) STATUS_BRIGHT=255 ;;
+            dim)    STATUS_BRIGHT=60  ;;
+            off)    STATUS_BRIGHT=0   ;;
+            *)      STATUS_BRIGHT=255 ;;
+        esac
+        echo "$STATUS_BRIGHT" > "$SYSFS/status_led_brightness" 2>/dev/null || true
+        if [ -w /sys/class/leds/status/trigger ]; then
+            echo uart-bridge-client > /sys/class/leds/status/trigger 2>/dev/null || true
+        fi
+
         echo "$ALT_BAUD" > "$SYSFS/baud"
         echo "/dev/ttyS0" > "$SYSFS/tty"
         echo "$ALT_BIND" > "$SYSFS/bind_addr"
