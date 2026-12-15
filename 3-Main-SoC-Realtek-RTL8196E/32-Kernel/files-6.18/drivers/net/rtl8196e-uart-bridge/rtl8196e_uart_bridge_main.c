@@ -209,6 +209,18 @@ static bool rtl_blmode_gpio_set_by_user;
 static struct led_trigger *bridge_led_trig;
 static int rtl_status_led_brightness = 255;
 
+/* Short TCP keepalive so a silently dead peer (cable pulled, peer crashed:
+ * no FIN/RST arrives) is detected in ~20 s instead of the ~2 h kernel
+ * default. Detection makes recvmsg() return an error, which lets the client
+ * worker clear the STATUS LED and accept a fresh connection. */
+#define BRIDGE_KEEPALIVE_IDLE_S  10
+#define BRIDGE_KEEPALIVE_INTVL_S 3
+#define BRIDGE_KEEPALIVE_CNT     3
+/* Also abort after 15 s with unacknowledged data (TCP_USER_TIMEOUT).
+ * Keepalive alone is skipped while the send queue has unacked data, so
+ * retransmission backoff could keep a dead peer's LED on for minutes. */
+#define BRIDGE_USER_TIMEOUT_MS   15000
+
 /* Forward decls: defined below but referenced by param set callbacks. */
 static int  bridge_arm_locked(void);
 static void bridge_disarm_locked(void);
@@ -488,6 +500,10 @@ static int bridge_worker_thread(void *data)
 
 		tcp_sock_set_nodelay(newsock->sk);
 		sock_set_keepalive(newsock->sk);
+		tcp_sock_set_keepidle(newsock->sk, BRIDGE_KEEPALIVE_IDLE_S);
+		tcp_sock_set_keepintvl(newsock->sk, BRIDGE_KEEPALIVE_INTVL_S);
+		tcp_sock_set_keepcnt(newsock->sk, BRIDGE_KEEPALIVE_CNT);
+		tcp_sock_set_user_timeout(newsock->sk, BRIDGE_USER_TIMEOUT_MS);
 
 		mutex_lock(&bridge_lock);
 		if (state.stopping_worker || !state.armed) {
